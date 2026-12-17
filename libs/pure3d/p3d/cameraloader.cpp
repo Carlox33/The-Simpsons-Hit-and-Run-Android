@@ -28,7 +28,16 @@ tEntity* tCameraLoader::LoadObject(tChunkFile* f, tEntityStore* store)
     long version = f->GetLong();
     float fov = f->GetFloat();
     float a = f->GetFloat();
-    float aspectratio = p3d::display->IsWidescreen() ? (16.0f / 9.0f) : a;
+    float aspectratio = a;
+
+    if (p3d::display->IsWidescreen())
+    {
+        // Las camaras cargadas usan 16:9 como referencia; en pantallas mas
+        // anchas se abre el FOV horizontal sin deformar la imagen.
+        aspectratio = p3d::display->GetScreenAspectRatio();
+        camera->SetReferenceAspect(16.0f / 9.0f);
+    }
+
     float nearclip = f->GetFloat();
     float farclip = f->GetFloat();
 
