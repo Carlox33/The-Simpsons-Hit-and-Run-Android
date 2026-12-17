@@ -16,6 +16,7 @@
 #include <raddebug.hpp>
 #include <radmath/radmath.hpp>
 
+#include <p3d/pointcamera.hpp>
 #include <p3d/vectorcamera.hpp>
 
 //========================================
@@ -177,7 +178,7 @@ SuperSprintCam::SuperSprintCam() :
     mNear( 150.0f ),
     mFar( 800.0f ),
     mFOV( rmt::PI_BY2 ),
-    mAspect( 4.0f / 3.0f ),
+    mAspect( p3d::display ? p3d::display->GetScreenAspectRatio() : ( 4.0f / 3.0f ) ),
     mLag( 0.05f ),
     mDist( 10.0f )
 {
@@ -228,8 +229,16 @@ void SuperSprintCam::Update( unsigned int milliseconds )
         mFOV = CAMERA_FOV[ GetGameplayManager()->GetCurrentLevelIndex() - 1 ];
         SetFOV( mFOV );
 
-        mAspect = 4.0f / 3.0f;
+        // El aspect debe ser el real del viewport (pantalla completa).
+        // La referencia 4:3 conserva la vision vertical de la pista y solo
+        // abre el campo horizontal, sin estirar la imagen.
+        mAspect = p3d::display->GetScreenAspectRatio();
         SetAspect( mAspect );
+
+        if ( GetCamera() )
+        {
+            GetCamera()->SetReferenceAspect( 4.0f / 3.0f );
+        }
 
         mUp.Set( -0.019949f, 0.6996f, 0.714194f );
 

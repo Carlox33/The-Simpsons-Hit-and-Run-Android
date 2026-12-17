@@ -29,6 +29,8 @@
 #include <Page.h>
 #include <Layer.h>
 #include <Group.h>
+#include <Owner.h>
+#include <Polygon.h>
 #include <Pure3dObject.h>
 #include <Sprite.h>
 #include <Text.h>
@@ -78,7 +80,6 @@ const float DEFAULT_SCREEN_ZOOM_TIME = 250.0f;  // in msec
 const float DEFAULT_SCREEN_SLIDE_TIME = 250.0f; // in msec
 const float DEFAULT_IRIS_WIPE_SPEED = 0.5f;
 
-const float WIDE_SCREEN_CORRECTION_SCALE = (4.0f / 3.0f) * (9.0f / 16.0f);
 
 const char* ACCEPT_PAGES[] =
 {
@@ -930,6 +931,67 @@ CGuiScreen::IsWideScreenDisplay()
     return p3d::display->IsWidescreen();
 }
 
+// Full-width 2D backdrop polygons (solid or gradient fills authored to cover
+// the whole 640-wide screen, e.g. BGColour in PhoneBooth or the Options
+// overlay in MiniMenu) must keep covering the whole screen after the
+// foreground is shrunk to 4:3. If they were shrunk with the rest of the
+// foreground they would leave clear-colour/background bands on 20:9.
+static void PreserveFullWidthBackdrops( Scrooby::Drawable* drawable, float uiScale )
+{
+    if( uiScale <= 0.0f || uiScale >= 1.0f )
+    {
+        return;
+    }
+
+    // Con el overscan de +/-120 unidades que trae el arte original, el fondo
+    // sigue cubriendo toda la pantalla hasta 11:6 (~1.833). Hasta ahi no hay
+    // bandas y no hace falta tocar el diseno original.
+    if( p3d::display->GetScreenAspectRatio() <= ( 11.0f / 6.0f ) + 0.001f )
+    {
+        return;
+    }
+
+    Scrooby::Owner* owner = dynamic_cast<Scrooby::Owner*>( drawable );
+    if( owner == NULL )
+    {
+        return;
+    }
+
+    const int screenWidth = static_cast<int>( Scrooby::App::GetInstance()->GetScreenWidth() );
+    const int screenWidthBy2 = screenWidth / 2;
+    const float inverseScale = 1.0f / uiScale;
+
+    unsigned int count = owner->Size();
+    for( unsigned int i = 0; i < count; i++ )
+    {
+        Scrooby::Drawable* child = owner->GetChildDrawable( i );
+        if( child == NULL )
+        {
+            continue;
+        }
+
+        Scrooby::Polygon* polygon = dynamic_cast<Scrooby::Polygon*>( child );
+        if( polygon != NULL )
+        {
+            int xMin, yMin, xMax, yMax;
+            polygon->GetBoundingBox( xMin, yMin, xMax, yMax );
+
+            // Treat only polygons that already span the full screen as
+            // backdrops; texts, sprites and 3D objects are UI content.
+            if( xMin <= 0 && xMax >= screenWidth )
+            {
+                polygon->Translate( -screenWidthBy2, 0 );
+                polygon->Scale( inverseScale, 1.0f, 1.0f );
+                polygon->Translate( screenWidthBy2, 0 );
+            }
+        }
+        else
+        {
+            PreserveFullWidthBackdrops( child, uiScale );
+        }
+    }
+}
+
 void
 CGuiScreen::ApplyWideScreenCorrectionScale( Scrooby::Drawable* drawable )
 {
@@ -938,9 +1000,12 @@ CGuiScreen::ApplyWideScreenCorrectionScale( Scrooby::Drawable* drawable )
     int screenWidthBy2 = static_cast<int>( Scrooby::App::GetInstance()->GetScreenWidth() ) / 2;
 
     rAssert( drawable != NULL );
+    const float uiScale = p3d::display->GetWideScreenUIScale();
     drawable->Translate( -screenWidthBy2, 0 );
-    drawable->Scale( WIDE_SCREEN_CORRECTION_SCALE, 1.0f, 1.0f );
+    drawable->Scale( uiScale, 1.0f, 1.0f );
     drawable->Translate( screenWidthBy2, 0 );
+
+    PreserveFullWidthBackdrops( drawable, uiScale );
 }
 
 #ifdef RAD_PC
