@@ -10,7 +10,13 @@
 tCamera::tCamera()
 {
     bool widescreen = p3d::display ? p3d::display->IsWidescreen() : false;
-    SetFOV(rmt::DegToRadian(90.0f), widescreen  ? (16.0f / 9.0f) : (4.0f / 3.0f));
+
+    // Por defecto ninguna camara aplica Hor+. Los contextos de juego
+    // habilitan la correccion indicando la relacion para la que fue
+    // disenado su FOV (16:9 a pantalla completa, 4:3 en Supersprint).
+    referenceAspect = 0.0f;
+
+    SetFOV(rmt::DegToRadian(90.0f), widescreen ? p3d::display->GetScreenAspectRatio() : (4.0f / 3.0f));
 
     nearPlane = 1.0f;
     farPlane = 1000.0f;
@@ -23,6 +29,8 @@ tCamera::tCamera()
 
 tCamera::tCamera(tCamera* other) : tEntity(other)
 {
+    referenceAspect = other->GetReferenceAspect();
+
     SetFOV(other->GetFieldOfView(), other->GetAspectRatio());
 
     SetNearPlane(other->GetNearPlane());
@@ -46,7 +54,9 @@ void tCamera::SetFOV(float newFov, float newAspect)
     fov = newFov;
     aspect = newAspect;
 
-    fovScaleX = 1.0f / rmt::Tan(fov * 0.5f);
+    const float effectiveFov = GetEffectiveFieldOfView();
+
+    fovScaleX = 1.0f / rmt::Tan(effectiveFov * 0.5f);
     fovScaleY = fovScaleX;
 //  Note: Made fovScaleY = fovScaleX because it seems to mess up the world to device calculations.
 //        To see this effect just draw a quad in world space and then transform the verticies into
@@ -54,8 +64,8 @@ void tCamera::SetFOV(float newFov, float newAspect)
 //        and they won't match up.
 //  fovScaleY = fovScaleX * aspect;
 
-    float fovy = rmt::ATan(rmt::Tan(fov/2.0f) / aspect);
-    float fovx = fov/2;
+    float fovy = rmt::ATan(rmt::Tan(effectiveFov/2.0f) / aspect);
+    float fovx = effectiveFov/2;
 
     float sx = rmt::Sin(fovx);
     float cx = rmt::Cos(fovx);
@@ -73,6 +83,36 @@ void tCamera::SetFOV(float newFov, float newAspect)
 
     downPlaneY = -cy;
     downPlaneZ = -sy;
+}
+
+// Pantallas mas anchas que la relacion de referencia: se abre el FOV
+// horizontal (Hor+) y se conserva el encuadre vertical original. Asi no
+// hay estiramiento: el aspect real se mantiene en la proyeccion.
+//
+// El limite de 110 grados evita el efecto ojo de pez en pantallas muy
+// anchas (por ejemplo, 32:9; en 20:9 o 21:9 normalmente no se alcanza).
+// Al limitar solo el FOV horizontal, la imagen sigue sin deformarse; en el
+// peor caso se recorta un poco de vision vertical.
+float tCamera::GetEffectiveFieldOfView(void)
+{
+    if (!p3d::display || referenceAspect <= 0.0f || aspect <= referenceAspect)
+        return fov;
+
+    float effectiveFov = 2.0f * rmt::ATan(rmt::Tan(fov * 0.5f) * (aspect / referenceAspect));
+
+    const float MAX_HORIZONTAL_FOV = 1.919862177f; // 110 grados
+    if (effectiveFov > MAX_HORIZONTAL_FOV)
+        effectiveFov = MAX_HORIZONTAL_FOV;
+
+    return effectiveFov;
+}
+
+void tCamera::SetReferenceAspect(float reference)
+{
+    referenceAspect = reference;
+
+    // Recalcular fovScaleX/Y y los planos de recorte con la nueva referencia.
+    SetFOV(fov, aspect);
 }
 
 void tCamera::GetFOV(float* fovOut, float* aspectOut)
@@ -303,7 +343,7 @@ void tCamera::SetState(void)
     if(!updated)
         Update();
 
-    p3d::pddi->SetCamera(nearPlane,farPlane,fov,aspect);
+    p3d::pddi->SetCamera(nearPlane,farPlane,GetEffectiveFieldOfView(),aspect);
 }
 
 void tCamera::Update()
