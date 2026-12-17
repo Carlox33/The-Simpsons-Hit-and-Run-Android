@@ -327,6 +327,21 @@ public:
 
    PDDI_INTERFACE bool IsWidescreen(void) {return GetWidth() * 3 > GetHeight() * 4; };
 
+   // Relacion de aspecto real del framebuffer (20:9 -> 2.222...).
+   PDDI_INTERFACE float GetScreenAspectRatio(void)
+   {
+       if (GetWidth() <= 0 || GetHeight() <= 0) return 4.0f / 3.0f;
+       return float(GetWidth()) / float(GetHeight());
+   }
+
+   // Escala horizontal para mantener la forma de la interfaz 4:3
+   // (0.75 en 16:9, 0.6 en 20:9).
+   PDDI_INTERFACE float GetWideScreenUIScale(void)
+   {
+       if (!IsWidescreen()) return 1.0f;
+       return (4.0f / 3.0f) * float(GetHeight()) / float(GetWidth());
+   }
+
    PDDI_INTERFACE void SetForceVSync(bool IsForceVSync, bool only60 = false) {m_ForceVSync = IsForceVSync; m_only60 = only60;}
    PDDI_INTERFACE bool GetForceVSync(void) {return m_ForceVSync;}
 
