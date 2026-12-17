@@ -228,7 +228,7 @@ void GameplayContext::OnStart( ContextEnum previousContext )
         rAssert( sun );
         rm->SetLevelLayerLights( sun );
 
-        float aspect = p3d::display->IsWidescreen() ? (16.0f / 9.0f) : (4.0f / 3.0f);
+        float aspect = p3d::display->IsWidescreen() ? p3d::display->GetScreenAspectRatio() : (4.0f / 3.0f);
 
         if( iNumPlayers == 2 )
         {
@@ -241,6 +241,10 @@ void GameplayContext::OnStart( ContextEnum previousContext )
             tPointCamera* cam = static_cast<tPointCamera*>( rl->pCam( view ) );
             rAssert( dynamic_cast<tPointCamera*> ( cam ) != NULL );
             rAssert( cam );
+
+            // Referencia del FOV a pantalla completa (el modo de dos vistas
+            // no esta activo en el port Android; se deja el codigo original).
+            cam->SetReferenceAspect( 16.0f / 9.0f );
 
             SuperCamCentral* scc = GetSuperCamManager()->GetSCC( view );
             rAssert( scc );
