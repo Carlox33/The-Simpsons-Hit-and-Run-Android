@@ -3,6 +3,7 @@ package com.c4rlox.simpsons;
 import android.content.Context;
 
 import java.io.File;
+import java.io.IOException;
 
 public final class SHARStoragePaths {
     private SHARStoragePaths() {
@@ -36,5 +37,17 @@ public final class SHARStoragePaths {
             return fallback;
         }
         return new File(root, "c4rloxSimpsons");
+    }
+
+    /** Creates an empty .nomedia file inside directory; returns true if newly created. */
+    public static boolean ensureNoMediaFile(File directory) throws IOException {
+        if (directory == null) {
+            return false;
+        }
+        if (!directory.isDirectory() && !directory.mkdirs() && !directory.isDirectory()) {
+            throw new IOException("Could not create directory: " + directory);
+        }
+        File marker = new File(directory, ".nomedia");
+        return !marker.exists() && marker.createNewFile();
     }
 }

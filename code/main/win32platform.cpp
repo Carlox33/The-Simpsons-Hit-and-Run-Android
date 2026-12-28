@@ -1025,22 +1025,18 @@ bool Win32Platform::OnDriveError( radFileError error, const char* pDriveName, vo
             radFileRequest* request = static_cast<radFileRequest*>( pUserData );
             const char* fileName = request->GetFilename();
 
-            //Get rid of the slashes.
-            unsigned int i;
-            unsigned int lastIndex = 0;
-            for ( i = 0; i < strlen( fileName ); ++i )
+            // Get rid of path prefixes (supports both '\\' and '/').
+            const char* baseName = fileName;
+            for ( const char* p = fileName; *p != '\0'; ++p )
             {
-                if ( fileName[ i ] == '\\' )
+                if ( *p == '\\' || *p == '/' )
                 {
-                    lastIndex = i;
+                    baseName = p + 1;
                 }
             }
 
-            unsigned int adjustedIndex = lastIndex == 0 ? lastIndex : lastIndex + 1;
-
-            char adjustedName[32];
-            strncpy( adjustedName, &fileName[adjustedIndex], ( strlen( fileName ) - lastIndex ) );
-            adjustedName[ strlen( fileName ) - lastIndex ] = '\0';
+            char adjustedName[64];
+            snprintf( adjustedName, sizeof( adjustedName ), "%s", baseName );
 
 #ifdef RAD_PC
             if( strcmp( fileName, GameConfigManager::ConfigFilename ) == 0 )
@@ -1049,10 +1045,48 @@ bool Win32Platform::OnDriveError( radFileError error, const char* pDriveName, vo
             }
 #endif
 
+            const char* missingLanguage = NULL;
+            if ( SDL_strcasecmp( adjustedName, "dialog.rcf" ) == 0 )
+            {
+                missingLanguage = "English";
+            }
+            else if ( SDL_strcasecmp( adjustedName, "dialogf.rcf" ) == 0 )
+            {
+                missingLanguage = "French";
+            }
+            else if ( SDL_strcasecmp( adjustedName, "dialogg.rcf" ) == 0 )
+            {
+                missingLanguage = "German";
+            }
+            else if ( SDL_strcasecmp( adjustedName, "dialogs.rcf" ) == 0 )
+            {
+                missingLanguage = "Spanish";
+            }
+            else if ( SDL_strcasecmp( adjustedName, "dialogi.rcf" ) == 0 )
+            {
+                missingLanguage = "Italian";
+            }
+
             char errorString[256];
-            sprintf( errorString, "%s:\n%s", ERROR_STRINGS[error], adjustedName );
+            float fontScale = 1.0f;
+            if ( missingLanguage != NULL )
+            {
+                snprintf(
+                    errorString,
+                    sizeof( errorString ),
+                    "Missing language file (%s).\nYour installed game copy does not\ninclude %s audio.\nInstall a version with %s\nto play in this language.",
+                    adjustedName,
+                    missingLanguage,
+                    missingLanguage
+                );
+                fontScale = 0.7f;
+            }
+            else
+            {
+                snprintf( errorString, sizeof( errorString ), "%s:\n%s", ERROR_STRINGS[error], adjustedName );
+            }
             fprintf(stderr, "error: %s\n", errorString);
-            DisplaySplashScreen( Error, errorString, 1.0f, 0.0f, 0.0f, tColour(255, 255, 255), 0 );
+            DisplaySplashScreen( Error, errorString, fontScale, 0.0f, 0.0f, tColour(255, 255, 255), 0 );
             mErrorState = P_ERROR;
             mPauseForError = true;
 
