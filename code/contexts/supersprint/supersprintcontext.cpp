@@ -172,13 +172,18 @@ void SuperSprintContext::OnStart( ContextEnum previousContext )
     rm->SetLevelLayerLights( NULL );
 
 
-    float aspect = p3d::display->IsWidescreen() ? (16.0f / 9.0f) : (4.0f / 3.0f);
+    float aspect = p3d::display->IsWidescreen() ? p3d::display->GetScreenAspectRatio() : (4.0f / 3.0f);
 
     unsigned int view = 0;
 
     tPointCamera* cam = static_cast<tPointCamera*>( rl->pCam( view ) );
     rAssert( dynamic_cast<tPointCamera*> ( cam ) != NULL );
     rAssert( cam );
+
+    // El FOV de Supersprint fue disenado para 4:3. Con la relacion real y
+    // esta referencia se conserva la vision vertical de la pista y solo se
+    // abre el campo horizontal, sin estirar la imagen.
+    cam->SetReferenceAspect( 4.0f / 3.0f );
 
     SuperCam* sc = NULL;
     sc = new SuperSprintCam();

@@ -30,7 +30,10 @@
 //===========================================================================
 // Global Data, Local Data, Local Classes
 //===========================================================================
-#define WIDESCREEN_EXTRA_PIXELS 107
+// Margen lateral fuera del area 4:3, en unidades de 640x480 (107 en 16:9).
+// Se calcula con la relacion real para que en 20:9 tambien quede fuera de pantalla.
+#define WIDESCREEN_EXTRA_PIXELS \
+    static_cast<int>( 320.0f * ( 1.0f / p3d::display->GetWideScreenUIScale() - 1.0f ) + 0.99f )
 //===========================================================================
 // Public Member Functions
 //===========================================================================

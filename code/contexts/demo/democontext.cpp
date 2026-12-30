@@ -205,13 +205,16 @@ void DemoContext::OnStart( ContextEnum previousContext )
     rAssert( sun );
     rm->SetLevelLayerLights( sun );
 
-    float aspect = p3d::display->IsWidescreen() ? (16.0f / 9.0f) : (4.0f / 3.0f);
+    float aspect = p3d::display->IsWidescreen() ? p3d::display->GetScreenAspectRatio() : (4.0f / 3.0f);
 
     unsigned int view = 0;
 
     tPointCamera* cam = static_cast<tPointCamera*>( rl->pCam( view ) );
     rAssert( dynamic_cast<tPointCamera*> ( cam ) != NULL );
     rAssert( cam );
+
+    // El modo demo ocupa la pantalla completa: referencia 16:9.
+    cam->SetReferenceAspect( 16.0f / 9.0f );
 
     SuperCamCentral* scc = GetSuperCamManager()->GetSCC( view );
     rAssert( scc );

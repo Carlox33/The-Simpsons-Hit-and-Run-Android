@@ -453,11 +453,11 @@ void FePure3dObject::Render()
 
     // TC: Hack!! (for SRR2 HUD map)
     //
-    static const float WIDE_SCREEN_CORRECTION_SCALE = (4.0f / 3.0f) * (9.0f / 16.0f);
     if( m_isWideScreenCorrectionEnabled && p3d::display->IsWidescreen() )
     {
-        width *= WIDE_SCREEN_CORRECTION_SCALE;
-        posX = (posX - 0.5f) * WIDE_SCREEN_CORRECTION_SCALE + 0.5f;
+        const float uiScale = p3d::display->GetWideScreenUIScale();
+        width *= uiScale;
+        posX = (posX - 0.5f) * uiScale + 0.5f;
     }
 
     float l = posX + mViewTranslateX;
@@ -466,7 +466,24 @@ void FePure3dObject::Render()
     float t = b - height;  //Bottom and top are in reversed P3D coordinates
 
     // put the new camera on the stack
-    
+
+    // Front-end 3D objects (phone booth/wardrobe diorama, previews, HUD map)
+    // were authored for the 16:9 FOV. Disable Hor+ only while this object is
+    // rendered: otherwise the camera sees outside the diorama geometry on
+    // wider screens (dark rounded corners / side bands). Gameplay, cinematics,
+    // demo and Supersprint cameras are not affected.
+    float savedReferenceAspect = 0.0f;
+    bool restoreReferenceAspect = false;
+    if( m_Camera != NULL )
+    {
+        savedReferenceAspect = m_Camera->GetReferenceAspect();
+        if( savedReferenceAspect != 0.0f )
+        {
+            m_Camera->SetReferenceAspect( 0.0f );
+            restoreReferenceAspect = true;
+        }
+    }
+
     p3d::stack->LoadIdentity();
     currentView->SetCamera( m_Camera );
 
@@ -513,6 +530,11 @@ void FePure3dObject::Render()
     originalCamera->SetState();
     currentView->SetCamera( originalCamera );
     originalCamera->Release();
+
+    if( restoreReferenceAspect )
+    {
+        m_Camera->SetReferenceAspect( savedReferenceAspect );
+    }
 
     p3d::stack->Pop();
 

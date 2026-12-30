@@ -28,6 +28,15 @@ public:
     float GetFieldOfView(void) { return fov; }
     float GetAspectRatio(void) { return aspect; }
 
+    // Relacion de aspecto para la que fue autorizado el FOV actual.
+    // 0 = sin correccion (camaras de UI, mapas, previews, etc.).
+    float GetReferenceAspect(void) { return referenceAspect; }
+    void  SetReferenceAspect(float referenceAspect);
+
+    // FOV horizontal que realmente se proyecta (Hor+) manteniendo el
+    // encuadre vertical de la relacion de referencia. No modifica fov/aspect.
+    float GetEffectiveFieldOfView(void);
+
     // near and far clipping planes
     virtual void SetNearPlane(float);
     virtual float GetNearPlane(void);
@@ -76,6 +85,7 @@ protected:
 
     float fov;
     float aspect;
+    float referenceAspect;
     float nearPlane, farPlane;
 
     float fovScaleX,fovScaleY;
