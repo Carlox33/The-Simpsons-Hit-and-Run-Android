@@ -8,6 +8,7 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -235,7 +236,47 @@ public class SimpsonsActivity extends SDLActivity {
             mStorageError = getString(R.string.storage_directory_error);
             return false;
         }
+        ensureNoMedia(root);
         return true;
+    }
+
+    private void ensureNoMedia(File root) {
+        if (root == null) {
+            return;
+        }
+        // Also place .nomedia inside legacy touch_controls folders if they already exist
+        // from an older install, without deleting any user files.
+        File touchDir = new File(root, "touch_controls");
+        File[] targets = new File[] {
+                root,
+                touchDir,
+                new File(touchDir, "character"),
+                new File(touchDir, "editor"),
+                new File(touchDir, "frontend"),
+                new File(touchDir, "vehicle")
+        };
+        java.util.ArrayList<String> scanPaths = new java.util.ArrayList<>();
+        for (int i = 0; i < targets.length; i++) {
+            File dir = targets[i];
+            if (i > 0 && !dir.isDirectory()) {
+                continue;
+            }
+            try {
+                if (SHARStoragePaths.ensureNoMediaFile(dir)) {
+                    scanPaths.add(dir.getAbsolutePath());
+                    scanPaths.add(new File(dir, ".nomedia").getAbsolutePath());
+                }
+            } catch (IOException | SecurityException e) {
+                Log.w(TAG, "Could not create .nomedia in " + dir, e);
+            }
+        }
+        if (!scanPaths.isEmpty()) {
+            Context app = getApplicationContext();
+            if (app != null) {
+                MediaScannerConnection.scanFile(app,
+                        scanPaths.toArray(new String[0]), null, null);
+            }
+        }
     }
 
     private boolean hasSharedStoragePermission() {
@@ -266,6 +307,12 @@ public class SimpsonsActivity extends SDLActivity {
         if (mUseSharedStorage && !hasSharedStoragePermission()) {
             mStorageError = getString(R.string.storage_permission_message);
             return false;
+        }
+
+        // Keep game and touch-control assets hidden from Android Gallery, including
+        // for existing installations that skip the one-time setup below.
+        if (!mStorageReady) {
+            ensureNoMedia(getActiveStorageDirectory());
         }
 
         // After the native loader confirms basic file access, skip this one-time

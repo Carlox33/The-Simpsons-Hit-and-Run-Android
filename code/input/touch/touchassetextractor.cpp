@@ -16,9 +16,15 @@
 #define TOUCH_ASSET_LOGI(...) __android_log_print(ANDROID_LOG_INFO, TOUCH_ASSET_LOG_TAG, __VA_ARGS__)
 #define TOUCH_ASSET_LOGE(...) __android_log_print(ANDROID_LOG_ERROR, TOUCH_ASSET_LOG_TAG, __VA_ARGS__)
 
-// All five extraction/version operations use the same root as the loader.
+// Store bundled touch sprite PNGs in private internal app storage so they
+// never appear in Android Gallery or cloud photo backups.
 static const char* GetTouchExtractionStoragePath()
 {
+    const char* internalPath = SDL_AndroidGetInternalStoragePath();
+    if ( internalPath != 0 && internalPath[ 0 ] != '\0' )
+    {
+        return internalPath;
+    }
     const char* storageMode = SDL_getenv( "SHAR_STORAGE_MODE" );
     const bool useSharedStorage =
         storageMode && SDL_strcmp( storageMode, "shared" ) == 0;
@@ -191,7 +197,7 @@ bool TouchAssetExtractor::BuildOutputRoot()
 
     if ( storagePath == NULL || storagePath[ 0 ] == '\0' )
     {
-        SetLastError( "SDL_AndroidGetExternalStoragePath returned null/empty." );
+        SetLastError( "Touch asset storage path returned null/empty." );
         return false;
     }
 
@@ -278,7 +284,7 @@ bool TouchAssetExtractor::CopyAssetFile( const char* relativePath )
 
     if ( storagePath == NULL || storagePath[ 0 ] == '\0' )
     {
-        SetLastError( "Cannot copy asset: external storage path is invalid." );
+        SetLastError( "Cannot copy asset: touch asset storage path is invalid." );
         return false;
     }
 

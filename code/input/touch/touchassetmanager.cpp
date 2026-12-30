@@ -649,16 +649,20 @@ bool TouchAssetManager::BuildAssetRoot()
 #if !defined(RAD_ANDROID)
     return true;
 #else
-    const char* storageMode = SDL_getenv( "SHAR_STORAGE_MODE" );
-    const bool useSharedStorage =
-        storageMode && SDL_strcmp( storageMode, "shared" ) == 0;
-    const char* storagePath = useSharedStorage
-        ? radGetAndroidSharedStoragePath()
-        : SDL_AndroidGetExternalStoragePath();
+    const char* storagePath = SDL_AndroidGetInternalStoragePath();
+    if ( storagePath == 0 || storagePath[ 0 ] == '\0' )
+    {
+        const char* storageMode = SDL_getenv( "SHAR_STORAGE_MODE" );
+        const bool useSharedStorage =
+            storageMode && SDL_strcmp( storageMode, "shared" ) == 0;
+        storagePath = useSharedStorage
+            ? radGetAndroidSharedStoragePath()
+            : SDL_AndroidGetExternalStoragePath();
+    }
 
     if ( storagePath == 0 || storagePath[ 0 ] == '\0' )
     {
-        SetLastError( "SDL_AndroidGetExternalStoragePath returned null/empty." );
+        SetLastError( "SDL_AndroidGetInternalStoragePath returned null/empty." );
         return false;
     }
 
