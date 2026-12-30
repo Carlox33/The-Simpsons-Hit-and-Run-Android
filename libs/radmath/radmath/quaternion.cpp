@@ -308,7 +308,13 @@ void Quaternion::Slerp(const Quaternion& q1, const Quaternion& q2, const float t
     
     // determime which arc is shorter (qS, qE) or arc(qS, -qE)
     float cos_omega = q1.w*q2.w + q1.x*q2.x + q1.y*q2.y + q1.z*q2.z;
+
+    #if defined(RAD_ANDROID) // En android cos_omega daba un valor muy pequeño superior a 0.0, lo cual provocaba un error de traslación  de un cartel que giraba en los niveles con el mundo 1.(Niveles 1,4,7)
+    const float slerpHemisphereEpsilon = 1.0e-5f;
+    if(cos_omega < -slerpHemisphereEpsilon)
+    #else
     if(cos_omega < 0.0f)
+    #endif
     {
         scale_qE = -1.0f;
         cos_omega = -cos_omega;
